@@ -1,7 +1,6 @@
 #ifndef darkRoomBot_h
 #define darkRoomBot_h
 
-#import "Trajectory.h"
 
 
 #import "motor.h"
@@ -9,8 +8,8 @@
 // Motor pins
 const int stepX = 2;
 const int dirX  = 5;
-const int stepY = 3;
-const int dirY  = 6;
+const int stepZ = 3;
+const int dirZ  = 6;
 // Enable Pin
 const int enPin = 8;
 //Home Pin
@@ -25,50 +24,92 @@ class darkRoomBot{
   private:
     //setup motors
     motor xAxis = motor(stepX,dirX);
-    bool runningXTraj = false;
-    float xTrajTarget = 0;
-    Trajectory xTraj;
+    motor zAxis = motor(stepZ,dirZ);
 };
 
 darkRoomBot::darkRoomBot(){}
 
 void darkRoomBot::setupSystem(){
-  // Setup pins
+  // Setup Board Pins
   pinMode(enPin,OUTPUT);
   digitalWrite(enPin,LOW);
+
   //setup xAxis
   darkRoomBot::xAxis.configStepping(6400);
   darkRoomBot::xAxis.configHome(homeX, 0, 0.2);
-  Serial.println("\nStartup Done");
+
+  //setup Z Axis
+  darkRoomBot::zAxis.configStepping(6400);
+  // darkRoomBot::zAxis.configHome(homeZ, 0, 0.2);
+
   xAxis.home();
 }
 
 String incomingSerial = "";
+/*
+  command structure [Axis][Command][Value]
+
+  example XM100
+    - Move xaxis to step count 100
+
+  Commands:
+  M - Move
+    Send given axis to target step count
+    Value: int
+  S - Speed
+    Set the motor to target speed in revolutions per second
+    Value: float
+  D - Debug Toggle
+    toggles debug serial printing for given axis
+    Value: null
+  H - Home
+    Homes the given axis
+    Value: null
+  T - Trajectory
+    Generates a trajectory from the current step pose to give step pose
+*/
 void darkRoomBot::serialCommand(){
   if(Serial.available()){
     incomingSerial = Serial.readString();
-    if (incomingSerial.charAt(0) == 'M'){//move command
-      Serial.print("Moving to:\t");
-      double target = incomingSerial.substring(1).toDouble();
-      darkRoomBot::xAxis.setStepTarget(target);
-      Serial.println(target);
-    }else if (incomingSerial.charAt(0) == 'S'){//set speed
-      Serial.print("COMMAND: Set Speed to:\t");
-      float speed = incomingSerial.substring(1).toFloat();
-      Serial.println(speed);
-      darkRoomBot::xAxis.setSpeed(speed);
-    }else if (incomingSerial.charAt(0) == 'D'){
-      // darkRoomBot::xAxis.printConfigData();
-      darkRoomBot::xAxis.toggleDebug();
-    }else if (incomingSerial.charAt(0) == 'H'){
-      darkRoomBot::xAxis.home();
-    }else if (incomingSerial.charAt(0) == 'T'){
-      darkRoomBot::xTrajTarget = (float)incomingSerial.substring(1).toDouble();
-      xTraj.calcTraj((float)xAxis.getCurPos(),darkRoomBot::xTrajTarget,0.0,0.0,10000);
-      darkRoomBot::runningXTraj = true;
-    }else{
-      Serial.print(incomingSerial.charAt(0)); Serial.print("\t");
-      Serial.println("Command not understood");
+    char axis = incomingSerial.charAt(0);
+    char command = incomingSerial.charAt(1);
+    float data = incomingSerial.substring(2).toFloat();
+    motor* motorPointer;
+    switch (axis) {
+      case 'X':
+        motor xAxis = darkRoomBot::xAxis;
+        motorPointer = &xAxis;
+        break;
+      case 'Z':
+        // motorPointer = darkRoomBot::zAxis;
+        break;
+    }
+    switch(command){
+      case 'M':
+        Serial.print("COMMAND: Moving to:\t");
+        Serial.println(data);
+        motorPointer->setStepTarget((double)data);
+        break;
+      case 'S':
+        Serial.print("COMMAND: Set Speed to:\t");
+        Serial.println(data);
+        motorPointer->setSpeed(data);
+        break;
+      case 'D':
+        Serial.print("COMMAND: Toggled Dubug Flag\t");
+        bool state = motorPointer->toggleDebug();
+        Serial.print("Set to: " + String(state));
+        break;
+      case 'H':
+        Serial.print("COMMAND: Home\t");
+        motorPointer->home();
+        break;
+      case 'T':
+        motorPointer->genTraj(data);
+        break;
+      default:
+        Serial.println("Command not understood");
+        break;
     }
   }
 }
@@ -76,12 +117,5 @@ void darkRoomBot::serialCommand(){
 void darkRoomBot::loopSystem(){
   darkRoomBot::xAxis.stepLoop(micros());
   darkRoomBot::serialCommand();
-  if (darkRoomBot::runningXTraj){
-    int32_t curTarget = xTraj.trajTargetPos();
-    darkRoomBot::xAxis.setStepTarget(curTarget);
-    if (curTarget == xTrajTarget){
-      darkRoomBot::runningXTraj = false;
-    }
-  }
 }
 #endif

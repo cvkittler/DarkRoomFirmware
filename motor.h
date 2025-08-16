@@ -1,6 +1,8 @@
 #ifndef motor_h
 #define motor_h
 
+#import "Trajectory.h"
+
 class motor {
   public:
     motor(int, int);
@@ -15,7 +17,8 @@ class motor {
     void setSpeed(float speed);//speed in rev per sec
     void printConfigData();
     int getCurPos();
-    void toggleDebug();
+    bool toggleDebug();
+    void genTraj(float target);
   private:
     //pins
     int stepPin;
@@ -35,6 +38,11 @@ class motor {
     int homeDir;
     float homeSpeed = 0.5;
     bool homeFlag = false;
+    //trajectory
+    bool runningTraj = false;
+    float trajTarget = 0;
+    Trajectory traj;
+
     //DEBUG FLAG
     int debug = 0;
     
@@ -54,8 +62,9 @@ motor::motor(int stepPin, int dirPin){
   digitalWrite(motor::dirPin, motor::direction);
 }
 
-void motor::toggleDebug(){
+bool motor::toggleDebug(){
   motor::debug = !motor::debug;
+  return motor::debug;
 }
 
 void motor::printConfigData(){
@@ -179,7 +188,20 @@ void motor::setStepTarget(double targetStep){
   motor::targetPosStep = targetStep;
 }
 
+void motor::genTraj(float target){
+  motor::trajTarget = target;
+  motor::traj.calcTraj(motor::getCurPos(),motor::trajTarget,0.0,0.0,10000);
+  motor::runningTraj = true;
+}
+
 void motor::stepLoop(unsigned long curTime){
+  if (motor::runningTraj){
+    int32_t curTarget = motor::traj.trajTargetPos();
+    motor::setStepTarget(curTarget);
+    if (curTarget == motor::trajTarget){
+      motor::runningTraj = false;
+    }
+  }
 
   unsigned long timeStep = curTime - motor::lastTime;
   //if not at target
