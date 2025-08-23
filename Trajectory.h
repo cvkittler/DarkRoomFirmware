@@ -6,18 +6,21 @@ class Trajectory{
     uint32_t t0 = 0;
     uint32_t tf = 0;
     void cubicTraj(float t0, float tf, float q0, float qf, float q0d, float qfd){
-        Serial.println("GEN TRAJECTORY:");
-        Serial.println("t0:\t" + String(t0));
-        Serial.println("tf:\t" + String(tf));
-        Serial.println("p0:\t" + String(q0));
-        Serial.println("pf:\t" + String(qf));
-        Serial.println("v0:\t" + String(q0d));
-        Serial.println("vf:\t" + String(qfd));
+        // Serial.println("GEN TRAJECTORY:");
+        // Serial.println("t0:\t" + String(t0));
+        // Serial.println("tf:\t" + String(tf));
+        // Serial.println("p0:\t" + String(q0));
+        // Serial.println("pf:\t" + String(qf));
+        // Serial.println("v0:\t" + String(q0d));
+        // Serial.println("vf:\t" + String(qfd));
 
         A[0] = -(q0*tf*tf*tf - qf*t0*t0*t0 - 3*q0*t0*tf*tf - q0d*t0*tf*tf*tf + 3*qf*t0*t0*tf + qfd*t0*t0*t0*tf + q0d*t0*t0*tf*tf - qfd*t0*t0*tf*tf)/((t0 - tf)*(t0*t0 - 2*t0*tf + tf*tf));
         A[1] = -(q0d*tf*tf*tf - qfd*t0*t0*t0 + q0d*t0*tf*tf - 2*q0d*t0*t0*tf + 2*qfd*t0*tf*tf - qfd*t0*t0*tf + 6*q0*t0*tf - 6*qf*t0*tf)/((t0 - tf)*(t0*t0 - 2*t0*tf + tf*tf));
         A[2] = (3*q0*t0 + 3*q0*tf - 3*qf*t0 - 3*qf*tf - q0d*t0*t0 + 2*q0d*tf*tf - 2*qfd*t0*t0 + qfd*tf*tf - q0d*t0*tf + qfd*t0*tf)/((t0 - tf)*(t0*t0 - 2*t0*tf + tf*tf));
         A[3] = -(2*q0 - 2*qf - q0d*t0 + q0d*tf - qfd*t0 + qfd*tf)/((t0 - tf)*(t0*t0 - 2*t0*tf + tf*tf));
+        // for (int i = 0; i < 4; i++){
+        //   Serial.println(A[i],10);
+        // }
     }
   public:
     float target_pos = 0;

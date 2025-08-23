@@ -5,21 +5,30 @@
 
 class motor {
   public:
-    motor(int, int);
-    void switchDir();
-    void setDir(int);
-    void stepLoop(unsigned long);
-    void printStepData();
-    void setStepTarget(double);
-    void configHome(int pin, int dir, float speed); //pin, dir, speed
-    void configStepping(int);// step per rev.
-    void home();
+    motor(int stepPin, int dirPin);
+    // configuring 
+    void configHome(int pin, int dir, float speed, bool flipHomeSensor); //pin, dir, speed
+        //flipHomeSensor - Default behavor is high is pressed this can be flippd if this value is set to true
+    void configStepping(int stepPerRev);// step per rev.
+    //getters and setters
     void setSpeed(float speed);//speed in rev per sec
-    void printConfigData();
-    int getCurPos();
+    float getSpeed();
+    double getCurPos();
+    void setStepTarget(double target);
+    void setDir(int); // 1 or 0
+    void switchDir();
+    //main loop
+    void stepLoop(unsigned long);
+    //homing
+    void home();
+    //trajectory functions
     bool toggleDebug();
     void genTraj(float target);
+    //debugging commands
+    void printStepData();
+    void printConfigData();
   private:
+    void setTrajTime(int timeMillis);
     //pins
     int stepPin;
     int dirPin;
@@ -29,7 +38,7 @@ class motor {
     unsigned long lastTime;
     int stepDelay = 1000;
     bool stepState = false;
-    float speed = 1; // rev/sec
+    float speed = 4; // rev/sec
     int stepPerRev = 400;
     // pose vars
     double curStepPos = 0;
@@ -38,11 +47,12 @@ class motor {
     int homeDir;
     float homeSpeed = 0.5;
     bool homeFlag = false;
+    bool flippedHome = false;
     //trajectory
     bool runningTraj = false;
     float trajTarget = 0;
     Trajectory traj;
-
+    int trajTime = 10000;
     //DEBUG FLAG
     int debug = 0;
     
@@ -98,15 +108,20 @@ void motor::setSpeed(float speed){
   }
 }
 
+float motor::getSpeed(){
+  return motor::speed;
+}
+
 void motor::configStepping(int stepPerRev){
   motor::stepPerRev = stepPerRev;
   motor::setSpeed(motor::speed);
 }
 
-void motor::configHome(int pin, int dir, float speed){
+void motor::configHome(int pin, int dir, float speed,bool flipHomeSensor){
   motor::homeDir = dir;
   motor::homePin = pin;
   motor::homeSpeed = speed;
+  this->flippedHome = flipHomeSensor;
   
   pinMode(motor::homePin, INPUT_PULLUP);
 }
@@ -124,7 +139,7 @@ void motor::home(){
   unsigned long lastTime = micros();
   unsigned long curTime;
 
-  if (digitalRead(motor::homePin)){
+  if (digitalRead(motor::homePin) == !this->flippedHome){
     if(motor::debug >= 1){
       Serial.println("BACKING OFF HOME");
     }
@@ -139,7 +154,7 @@ void motor::home(){
 
   while(!motor::homeFlag){
     motor::setDir(motor::homeDir);
-    if (digitalRead(motor::homePin)){
+    if (digitalRead(motor::homePin) == !this->flippedHome){
       homeFlag = true;
     }
     curTime = micros();
@@ -180,8 +195,12 @@ void motor::setDir(int dir){
   digitalWrite(motor::dirPin, dir);
 }
 
-int motor::getCurPos(){
+double motor::getCurPos(){
   return motor::curStepPos;
+}
+
+void motor::setTrajTime(int time){
+  this->trajTime = time;
 }
 
 void motor::setStepTarget(double targetStep){
@@ -190,7 +209,19 @@ void motor::setStepTarget(double targetStep){
 
 void motor::genTraj(float target){
   motor::trajTarget = target;
-  motor::traj.calcTraj(motor::getCurPos(),motor::trajTarget,0.0,0.0,10000);
+  float distance = this->curStepPos - this->trajTarget;
+  Serial.println("Distance: " + String(distance));
+  int minTime = abs(distance * 0.1 * this->speed);
+  Serial.println("MinTime: " + String(minTime));
+
+  if (minTime < 250){
+    minTime = 250;
+  }
+
+  this->setTrajTime((int)(minTime * 1.1));
+
+
+  motor::traj.calcTraj(motor::getCurPos(),motor::trajTarget,0.0,0.0,this->trajTime);
   motor::runningTraj = true;
 }
 
